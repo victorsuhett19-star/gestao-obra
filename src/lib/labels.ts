@@ -313,9 +313,10 @@ export function parseValorBR(valor: string): number {
  * espaços ("Comida", "comida " e "COMIDA" viram uma categoria só). O nome
  * exibido é o da primeira ocorrência, com a primeira letra maiúscula. */
 export function somarPorCategoria(
-  grupos: Map<string, { label: string; valor: number }>,
+  grupos: Map<string, GrupoCategoria>,
   categoria: string | null | undefined,
-  valor: number
+  valor: number,
+  item?: ItemDetalhe
 ) {
   const limpa = (categoria ?? "").trim().replace(/\s+/g, " ");
   const label = limpa
@@ -326,14 +327,22 @@ export function somarPorCategoria(
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
   const atual = grupos.get(chave);
-  if (atual) atual.valor += valor;
-  else grupos.set(chave, { label, valor });
+  if (atual) {
+    atual.valor += valor;
+    if (item) atual.itens.push(item);
+  } else {
+    grupos.set(chave, { label, valor, itens: item ? [item] : [] });
+  }
 }
 
+/** Um lançamento dentro de uma categoria (usado pra listar ao clicar no gráfico). */
+export type ItemDetalhe = { id: string; descricao: string; data: Date; valor: number };
+export type GrupoCategoria = { label: string; valor: number; itens: ItemDetalhe[] };
+
 export function categoriasOrdenadas(
-  grupos: Map<string, { label: string; valor: number }>
-): [string, number][] {
+  grupos: Map<string, GrupoCategoria>
+): [string, number, ItemDetalhe[]][] {
   return Array.from(grupos.values())
-    .map((g): [string, number] => [g.label, g.valor])
+    .map((g): [string, number, ItemDetalhe[]] => [g.label, g.valor, g.itens])
     .sort((a, b) => b[1] - a[1]);
 }

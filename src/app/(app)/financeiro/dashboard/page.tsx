@@ -8,6 +8,8 @@ import {
   categoriasOrdenadas as ordenarCategorias,
   TRADE_CHART_COLOR,
   TRADE_CHART_LABEL,
+  type GrupoCategoria,
+  type ItemDetalhe,
 } from "@/lib/labels";
 import { DonutChart, type DonutSegment } from "../donut-chart";
 import { AreaChart } from "../area-chart";
@@ -87,7 +89,7 @@ export default async function DashboardFinanceiroPage({
         obra: { empresaId: empresaAtivaId ?? undefined },
         ...(periodo ? { data: { gte: periodo.inicio, lte: periodo.fim } } : {}),
       },
-      select: { obraId: true, tipo: true, valor: true, categoria: true },
+      select: { id: true, descricao: true, data: true, obraId: true, tipo: true, valor: true, categoria: true },
     }),
     prisma.contaFinanceira.findMany({
       where: {
@@ -96,7 +98,7 @@ export default async function DashboardFinanceiroPage({
           ? { dataVencimento: { gte: periodo.inicio, lte: periodo.fim } }
           : {}),
       },
-      select: { obraId: true, tipo: true, valor: true, categoria: true },
+      select: { id: true, descricao: true, dataVencimento: true, obraId: true, tipo: true, valor: true, categoria: true },
     }),
     prisma.lancamentoFinanceiro.findMany({
       where: {
@@ -161,7 +163,12 @@ export default async function DashboardFinanceiroPage({
 
   const receitaPorBucket = new Map<string, number>();
   const despesaPorBucket = new Map<string, number>();
-  const despesaPorCategoria = new Map<string, { label: string; valor: number }>();
+  const despesaPorCategoria = new Map<string, GrupoCategoria>();
+  const itensReceita = new Map<string, ItemDetalhe[]>();
+  const itensDespesa = new Map<string, ItemDetalhe[]>();
+  function guardar(mapa: Map<string, ItemDetalhe[]>, bucket: string, item: ItemDetalhe) {
+    mapa.set(bucket, [...(mapa.get(bucket) ?? []), item]);
+  }
 
   function addReceita(bucket: string, valor: number) {
     receitaPorBucket.set(bucket, (receitaPorBucket.get(bucket) ?? 0) + valor);
@@ -175,20 +182,26 @@ export default async function DashboardFinanceiroPage({
 
   for (const l of lancamentos) {
     const bucket = bucketPorObra.get(l.obraId) ?? "MULTIPLAS";
+    const item = { id: l.id, descricao: l.descricao, data: l.data, valor: l.valor };
     if (l.tipo === "RECEITA") {
       addReceita(bucket, l.valor);
+      guardar(itensReceita, bucket, item);
     } else if (l.tipo === "CUSTO") {
       addDespesa(bucket, l.valor);
+      guardar(itensDespesa, bucket, item);
       addCategoria(l.categoria, l.valor);
     }
   }
 
   for (const c of contas) {
     const bucket = c.obraId ? (bucketPorObra.get(c.obraId) ?? "MULTIPLAS") : "GERAL";
+    const item = { id: c.id, descricao: c.descricao, data: c.dataVencimento, valor: c.valor };
     if (c.tipo === "RECEBER") {
       addReceita(bucket, c.valor);
+      guardar(itensReceita, bucket, item);
     } else if (c.tipo === "PAGAR") {
       addDespesa(bucket, c.valor);
+      guardar(itensDespesa, bucket, item);
       addCategoria(c.categoria, c.valor);
     }
   }
@@ -198,12 +211,14 @@ export default async function DashboardFinanceiroPage({
     label: TRADE_CHART_LABEL[key],
     valor: receitaPorBucket.get(key) ?? 0,
     cor: TRADE_CHART_COLOR[key],
+    itens: itensReceita.get(key),
   }));
   const despesaSegments: DonutSegment[] = ORDEM_BUCKETS.map((key) => ({
     key,
     label: TRADE_CHART_LABEL[key],
     valor: despesaPorBucket.get(key) ?? 0,
     cor: TRADE_CHART_COLOR[key],
+    itens: itensDespesa.get(key),
   }));
 
   const categoriasOrdenadas = ordenarCategorias(despesaPorCategoria);

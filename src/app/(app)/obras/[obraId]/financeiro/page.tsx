@@ -7,6 +7,7 @@ import {
   formatBRL,
   somarPorCategoria,
   categoriasOrdenadas,
+  type GrupoCategoria,
   formatDateOnly as formatDate,
 } from "@/lib/labels";
 import { deleteLancamento } from "@/app/actions/financeiro";
@@ -52,17 +53,18 @@ export default async function FinanceiroPage({
     .reduce((acc, l) => acc + l.valor, 0);
   const lucro = receita - custo;
 
-  const custoPorCategoria = new Map<string, { label: string; valor: number }>();
+  const custoPorCategoria = new Map<string, GrupoCategoria>();
   for (const l of realizados) {
     if (l.tipo !== "CUSTO") continue;
-    somarPorCategoria(custoPorCategoria, l.categoria, l.valor);
+    somarPorCategoria(custoPorCategoria, l.categoria, l.valor, l);
   }
   const categoriasOrd = categoriasOrdenadas(custoPorCategoria);
-  const segments: DonutSegment[] = categoriasOrd.map(([label, valor], i) => ({
+  const segments: DonutSegment[] = categoriasOrd.map(([label, valor, itens], i) => ({
     key: label,
     label,
     valor,
     cor: PALETA[i % PALETA.length],
+    itens: itens.map(({ id, descricao, data, valor }) => ({ id, descricao, data, valor })),
   }));
 
   return (

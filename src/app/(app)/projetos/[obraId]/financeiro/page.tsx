@@ -7,6 +7,7 @@ import {
   formatBRL,
   somarPorCategoria,
   categoriasOrdenadas,
+  type GrupoCategoria,
   formatDateOnly as formatDate,
 } from "@/lib/labels";
 import { deleteLancamento } from "@/app/actions/financeiro";
@@ -73,10 +74,10 @@ export default async function FinanceiroProjetoPage({
   const margem = receita > 0 ? (lucro / receita) * 100 : 0;
   const orcado = orcadoAgg._sum.valorTotal ?? 0;
 
-  const custoPorCategoria = new Map<string, { label: string; valor: number }>();
+  const custoPorCategoria = new Map<string, GrupoCategoria>();
   for (const l of realizados) {
     if (l.tipo !== "CUSTO") continue;
-    somarPorCategoria(custoPorCategoria, l.categoria, l.valor);
+    somarPorCategoria(custoPorCategoria, l.categoria, l.valor, l);
   }
   const categoriasOrd = categoriasOrdenadas(custoPorCategoria);
   // Série mensal: 3 meses atrás até 2 à frente (inclui os previstos).
@@ -97,11 +98,12 @@ export default async function FinanceiroProjetoPage({
   const dReceita = delta(serieReceita[3], serieReceita[2]);
   const dDespesa = delta(serieDespesa[3], serieDespesa[2]);
   const dLucro = delta(serieLucro[3], serieLucro[2]);
-  const segments: DonutSegment[] = categoriasOrd.map(([label, valor], i) => ({
+  const segments: DonutSegment[] = categoriasOrd.map(([label, valor, itens], i) => ({
     key: label,
     label,
     valor,
     cor: PALETA[i % PALETA.length],
+    itens: itens.map(({ id, descricao, data, valor }) => ({ id, descricao, data, valor })),
   }));
 
   return (

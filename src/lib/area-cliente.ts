@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { somarPorCategoria, categoriasOrdenadas } from "@/lib/labels";
+import { somarPorCategoria, categoriasOrdenadas, type GrupoCategoria } from "@/lib/labels";
 import type { DonutSegment } from "@/app/(app)/financeiro/donut-chart";
 
 const MESES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -44,13 +44,17 @@ export async function carregarAreaCliente(obraId: string) {
         : 100
       : ((gastoMes - gastoMesAnterior) / gastoMesAnterior) * 100;
 
-  const grupos = new Map<string, { label: string; valor: number }>();
-  for (const l of lanc) if (l.tipo === "CUSTO") somarPorCategoria(grupos, l.categoria, l.valor);
-  const segments: DonutSegment[] = categoriasOrdenadas(grupos).map(([label, valor], i) => ({
+  const grupos = new Map<string, GrupoCategoria>();
+  for (const l of lanc) {
+    const { id, descricao, data, valor } = l;
+    somarPorCategoria(grupos, l.categoria, valor, { id, descricao, data, valor });
+  }
+  const segments: DonutSegment[] = categoriasOrdenadas(grupos).map(([label, valor, itens], i) => ({
     key: label,
     label,
     valor,
     cor: PALETA[i % PALETA.length],
+    itens,
   }));
 
   const totalEtapas = obra.etapasProjeto.length;
